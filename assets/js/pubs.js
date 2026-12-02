@@ -60,7 +60,7 @@ document.addEventListener('click', function (event) {
         ticking = false;
         var current = -1;
         targets.forEach(function (el, i) {
-            if (el && el.getBoundingClientRect().top <= 120) { current = i; }
+            if (el && el.offsetParent !== null && el.getBoundingClientRect().top <= 120) { current = i; }
         });
         links.forEach(function (a, i) { a.classList.toggle('active', i === current); });
     }
@@ -69,4 +69,92 @@ document.addEventListener('click', function (event) {
     }, { passive: true });
     window.addEventListener('resize', update);
     update();
+})();
+
+// role filter (pubs.html): the legend doubles as toggle buttons. A role is read from
+// the <sup> right after my name; a paper where my name opens the author list (it
+// follows the title's <br>) also counts as first author, which covers solo first
+// authorship. Groups, separators, headings and side-nav links with nothing left to
+// show are hidden too, so the list stays tidy while a filter is on.
+(function () {
+    var buttons = Array.prototype.slice.call(document.querySelectorAll('.role-filter button[data-role]'));
+    if (!buttons.length) { return; }
+    var row = buttons[0].closest('.row');
+
+    function rolesOf(media) {
+        var roles = {};
+        media.querySelectorAll('.media-heading > strong:not(:first-child)').forEach(function (name) {
+            if (name.textContent.trim() !== 'Zhenyu Zhang') { return; }
+            var sup = name.nextSibling;
+            var marks = sup && sup.nodeName === 'SUP' ? sup.textContent : '';
+            var prev = name.previousSibling;
+            while (prev && prev.nodeType === 3 && !prev.textContent.trim()) { prev = prev.previousSibling; }
+            if (marks.indexOf('*') >= 0 || (prev && prev.nodeName === 'BR')) { roles.first = true; }
+            if (marks.indexOf('†') >= 0) { roles.corresponding = true; }
+            if (marks.indexOf('¡') >= 0) { roles.lead = true; }
+        });
+        return roles;
+    }
+
+    var sections = [], section = null, group = null;
+    Array.prototype.forEach.call(row.children, function (el) {
+        if (el.tagName === 'H4') {
+            var before = el.previousElementSibling, after = el.nextElementSibling;
+            section = { head: [before, el, after].filter(function (x) { return x && x.tagName === 'HR'; }).concat([el]), groups: [] };
+            group = { sep: null, mark: null, items: [] };
+            section.groups.push(group);
+            sections.push(section);
+        } else if (!section) {
+            return;
+        } else if (el.tagName === 'HR' && !el.className) {
+            group = { sep: el, mark: null, items: [] };
+            section.groups.push(group);
+        } else if (el.classList.contains('year-mark')) {
+            group.mark = el;
+        } else if (el.classList.contains('media')) {
+            group.items.push({ el: el, roles: rolesOf(el) });
+        }
+    });
+
+    function show(el, visible) { if (el) { el.classList.toggle('filtered-out', !visible); } }
+
+    function apply() {
+        // multi-select: any number of roles may be on; no role on means show everything
+        var active = {};
+        buttons.forEach(function (b) {
+            if (b.getAttribute('aria-pressed') === 'true') { active[b.dataset.role] = true; }
+        });
+        var filtering = Object.keys(active).length > 0;
+        sections.forEach(function (s) {
+            var any = false;
+            s.groups.forEach(function (g) {
+                var visible = 0;
+                g.items.forEach(function (item) {
+                    var on = !filtering || Object.keys(active).some(function (role) { return !!item.roles[role]; });
+                    show(item.el, on);
+                    if (on) { visible++; }
+                });
+                show(g.mark, visible > 0);
+                show(g.sep, visible > 0 && any);
+                if (visible) { any = true; }
+            });
+            s.head.forEach(function (el) { show(el, any); });
+            var heading = s.head[s.head.length - 1];
+            show(document.querySelector('.sidenav a[href="#' + heading.id + '"]'), any);
+            s.groups.forEach(function (g) {
+                if (g.mark && g.mark.id) {
+                    show(document.querySelector('.sidenav a[href="#' + g.mark.id + '"]'), !g.mark.classList.contains('filtered-out'));
+                }
+            });
+        });
+        // let the side nav re-evaluate which section is active
+        window.dispatchEvent(new Event('scroll'));
+    }
+
+    buttons.forEach(function (button) {
+        button.addEventListener('click', function () {
+            button.setAttribute('aria-pressed', button.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+            apply();
+        });
+    });
 })();
