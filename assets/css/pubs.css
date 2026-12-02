@@ -109,6 +109,37 @@ h3 a:hover {
     font-size: 14px;
 }
 
+/* the role legend on pubs.html doubles as a filter (assets/js/pubs.js) */
+.role-filter button {
+    margin: 0 -1px;
+    padding: 0 5px;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.role-filter button:hover {
+    color: var(--accent);
+}
+
+.role-filter button[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    color: var(--accent);
+}
+
+.role-filter button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+}
+
+.filtered-out {
+    display: none !important;
+}
+
 /* small page navigation, fixed in the right margin near the bottom (wide screens only) */
 .sidenav {
     display: none;
